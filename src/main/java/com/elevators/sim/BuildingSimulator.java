@@ -1,10 +1,11 @@
 package com.elevators.sim;
 
-import com.elevators.algorithms.DestinationControlAlgorithm;
+import com.elevators.algorithms.archived.DestinationControlAlgorithm;
 import com.elevators.algorithms.ElevatorAllocator;
-import com.elevators.algorithms.NearestCarAlgorithm;
-import com.elevators.algorithms.ScanLookAlgorithm;
-import com.elevators.algorithms.SectoringAlgorithm;
+import com.elevators.algorithms.HybridAdaptiveAlgorithm;
+import com.elevators.algorithms.archived.NearestCarAlgorithm;
+import com.elevators.algorithms.archived.ScanLookAlgorithm;
+import com.elevators.algorithms.archived.SectoringAlgorithm;
 import com.elevators.hardware.Esp32RemoteAllocator;
 import com.elevators.metrics.AlgorithmOutputStore;
 import com.elevators.metrics.RunReportWriter;
@@ -25,6 +26,7 @@ import com.elevators.model.ContractModels.Response;
 import com.elevators.model.ContractModels.SimulationConfig;
 import com.elevators.model.ContractValidator;
 import com.elevators.model.Kinematics;
+import com.elevators.model.ModernPhysics;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -114,7 +116,8 @@ public class BuildingSimulator {
         SCAN("scan", "2. SCAN / LOOK (Directional Collective)"),
         SECTORING("sectoring", "3. Sectoring / Zoning"),
         DESTINATION("destination", "4. Destination Control"),
-        ESP32("esp32", "5. ESP32 Remote (WiFi TCP)");
+        HYBRID("hybrid", "5. Hybrid Adaptive (Regime-Aware DCS)"),
+        ESP32("esp32", "6. ESP32 Remote (WiFi TCP)");
 
         public static String espHost = "192.168.1.100";
         public static int espPort = Esp32RemoteAllocator.DEFAULT_PORT;
@@ -128,7 +131,7 @@ public class BuildingSimulator {
         }
 
         public static AlgoChoice[] localAlgorithms() {
-            return new AlgoChoice[]{NEAREST, SCAN, SECTORING, DESTINATION};
+            return new AlgoChoice[]{NEAREST, SCAN, SECTORING, DESTINATION, HYBRID};
         }
 
         public ElevatorAllocator create() {
@@ -137,6 +140,7 @@ public class BuildingSimulator {
                 case SCAN -> new ScanLookAlgorithm();
                 case SECTORING -> new SectoringAlgorithm();
                 case DESTINATION -> new DestinationControlAlgorithm();
+                case HYBRID -> new HybridAdaptiveAlgorithm();
                 case ESP32 -> new Esp32RemoteAllocator(espHost, espPort);
             };
         }
@@ -483,6 +487,7 @@ public class BuildingSimulator {
 
     public static final class CarRuntime {
         public final Elevator spec;
+        public final ModernPhysics physics;
         public CarStatus status = CarStatus.IDLE;
         public int lastReportedFloor;
         public double tripStartFloor;
@@ -497,7 +502,12 @@ public class BuildingSimulator {
         public List<Integer> queue = new ArrayList<>();
 
         CarRuntime(Elevator spec) {
+            this(spec, ModernPhysics.LEGACY_CONTRACT);
+        }
+
+        CarRuntime(Elevator spec, ModernPhysics physics) {
             this.spec = spec;
+            this.physics = physics != null ? physics : ModernPhysics.LEGACY_CONTRACT;
             this.lastReportedFloor = spec.initialFloor();
             this.tripStartFloor = spec.initialFloor();
             this.tripTargetFloor = spec.initialFloor();
@@ -509,7 +519,7 @@ public class BuildingSimulator {
             }
             return Kinematics.floorAtTime(
                     tripStartFloor, tripTargetFloor, now - tripStartTime,
-                    spec.maxSpeedFloorsPerS(), spec.accelerationFloorsPerS2());
+                    spec, physics);
         }
 
         public double currentLoadKg() {
@@ -528,7 +538,7 @@ public class BuildingSimulator {
         }
     }
 
-    private enum EventKind { REQUEST_ARRIVAL, FLOOR_PASS, ARRIVE_STOP, DOORS_OPENED, BOARDING_DONE, DOORS_CLOSED }
+    private enum EventKind { REQUEST_ARRIVAL, FLOOR_PASS, ARRIVE_STOP, ARRIVE_PARK, DOORS_OPENED, BOARDING_DONE, DOORS_CLOSED }
 
     private static final class SimEvent implements Comparable<SimEvent> {
         final double timeS;
@@ -557,6 +567,7 @@ public class BuildingSimulator {
     public static final class SimulationEngine {
         private final SimulationConfig config;
         private final ElevatorAllocator allocator;
+        private final ModernPhysics physics;
         private final Random rng;
         private final PriorityQueue<SimEvent> events = new PriorityQueue<>();
         private final Map<String, CarRuntime> cars = new LinkedHashMap<>();
@@ -572,20 +583,30 @@ public class BuildingSimulator {
         private int initialRequestCount;
 
         public SimulationEngine(SimulationConfig config, List<Request> requests, ElevatorAllocator allocator) {
+            this(config, requests, allocator, ModernPhysics.LEGACY_CONTRACT);
+        }
+
+        public SimulationEngine(SimulationConfig config, List<Request> requests,
+                                ElevatorAllocator allocator, ModernPhysics physics) {
             ContractValidator.validateConfig(config);
             this.config = config;
             this.allocator = allocator;
+            this.physics = physics != null ? physics : ModernPhysics.LEGACY_CONTRACT;
             this.rng = new Random(config.seed());
             this.initialRequestCount = requests.size();
 
             this.allocator.initialize(config);
             for (Elevator e : config.building().elevators()) {
-                cars.put(e.id(), new CarRuntime(e));
+                cars.put(e.id(), new CarRuntime(e, this.physics));
             }
             for (Request r : requests) {
                 ContractValidator.validateRequest(r, config);
                 schedule(r.timeS(), EventKind.REQUEST_ARRIVAL, null, r.src(), r);
             }
+        }
+
+        public ModernPhysics getPhysics() {
+            return physics;
         }
 
         private void schedule(double timeS, EventKind kind, String elevatorId, int floor, Request request) {
@@ -680,6 +701,7 @@ public class BuildingSimulator {
                 case REQUEST_ARRIVAL -> handleRequestArrival(ev.request);
                 case FLOOR_PASS -> handleFloorPass(ev.elevatorId, ev.floor);
                 case ARRIVE_STOP -> handleArriveStop(ev.elevatorId, ev.floor);
+                case ARRIVE_PARK -> handleArrivePark(ev.elevatorId, ev.floor);
                 case DOORS_OPENED -> handleDoorsOpened(ev.elevatorId, ev.floor);
                 case BOARDING_DONE -> handleBoardingDone(ev.elevatorId);
                 case DOORS_CLOSED -> handleDoorsClosed(ev.elevatorId);
@@ -723,11 +745,31 @@ public class BuildingSimulator {
             car.tripTargetFloor = floor;
             car.status = CarStatus.DOOR_OPENING;
             car.totalStops++;
+            double effectiveOpenS = physics.effectiveDoorOpenS(car.spec.doorOpenS(), true);
             recordAction(currentTime, car, "ARRIVE", floor,
-                    String.format(Locale.US, "Arrived at floor %d; opening doors (%.2fs)", floor, car.spec.doorOpenS()));
+                    String.format(Locale.US, "Arrived at floor %d; opening doors (%.2fs)", floor, effectiveOpenS));
             rebuildLookQueue(car);
             allocator.onStateUpdate(car.toElevatorState(currentTime));
-            schedule(currentTime + car.spec.doorOpenS(), EventKind.DOORS_OPENED, elevatorId, floor, null);
+            schedule(currentTime + effectiveOpenS, EventKind.DOORS_OPENED, elevatorId, floor, null);
+        }
+
+        private void handleArrivePark(String elevatorId, int floor) {
+            CarRuntime car = cars.get(elevatorId);
+            // Ignore stale park event if car was already dispatched to a real stop
+            if (car.status != CarStatus.MOVING || (int) Math.round(car.tripTargetFloor) != floor) {
+                return;
+            }
+            car.lastReportedFloor = floor;
+            car.tripStartFloor = floor;
+            car.tripTargetFloor = floor;
+            car.direction = 0;
+            car.status = CarStatus.IDLE;
+            recordAction(currentTime, car, "PARKED", floor, "Proactively parked at floor " + floor);
+            rebuildLookQueue(car);
+            allocator.onStateUpdate(car.toElevatorState(currentTime));
+            if (!car.queue.isEmpty()) {
+                dispatchNextAction(car);
+            }
         }
 
         private void handleDoorsOpened(String elevatorId, int floor) {
@@ -738,6 +780,7 @@ public class BuildingSimulator {
             recordAction(tOpen, car, "DOOR_OPENED", floor, "Doors fully open");
 
             // 1. Alight onboard passengers whose dst == floor
+            int alightCount = 0;
             List<PassengerRecord> stillOnboard = new ArrayList<>();
             for (PassengerRecord p : car.onboard) {
                 if (p.request.dst() == floor) {
@@ -749,6 +792,7 @@ public class BuildingSimulator {
                                     p.request.requestId(), p.pickupTime - p.request.timeS(),
                                     tOpen - p.pickupTime, tOpen - p.request.timeS()));
                     activityCount++;
+                    alightCount++;
                 } else {
                     stillOnboard.add(p);
                 }
@@ -757,6 +801,7 @@ public class BuildingSimulator {
             car.onboard.addAll(stillOnboard);
 
             // 2. Board waiting assigned passengers at src == floor (FIFO)
+            int boardCount = 0;
             List<PassengerRecord> remainingWaiting = new ArrayList<>();
             List<Request> retriesToIssue = new ArrayList<>();
             for (PassengerRecord p : car.waitingAssigned) {
@@ -770,6 +815,7 @@ public class BuildingSimulator {
                                 String.format(Locale.US, "%s boarded -> dst %d (wait=%.2fs)",
                                         p.request.requestId(), p.request.dst(), tOpen - p.request.timeS()));
                         activityCount++;
+                        boardCount++;
                     } else {
                         // Full car: passenger re-issues a new Request with a new request_id (CONTRACT.md §9)
                         fullCarRetries++;
@@ -788,12 +834,24 @@ public class BuildingSimulator {
             car.waitingAssigned.clear();
             car.waitingAssigned.addAll(remainingWaiting);
 
-            // Sample seeded normal boarding/alighting durations
+            // Sample seeded normal boarding/alighting durations (+ modern dwell when enabled)
             double boardingTotal = 0.0;
             BoardingTime bt = car.spec.boardingTimeS();
-            for (int i = 0; i < activityCount; i++) {
-                double sample = bt.mean() + rng.nextGaussian() * bt.std();
-                boardingTotal += Math.max(bt.min(), sample);
+            if (!physics.enabled()) {
+                for (int i = 0; i < activityCount; i++) {
+                    double sample = bt.mean() + rng.nextGaussian() * bt.std();
+                    boardingTotal += Math.max(bt.min(), sample);
+                }
+            } else {
+                for (int i = 0; i < alightCount; i++) {
+                    double sample = (bt.mean() * physics.alightTimeFactor()) + rng.nextGaussian() * bt.std();
+                    boardingTotal += Math.max(bt.min() * physics.alightTimeFactor(), sample);
+                }
+                for (int i = 0; i < boardCount; i++) {
+                    double sample = bt.mean() + rng.nextGaussian() * bt.std();
+                    boardingTotal += Math.max(bt.min(), sample);
+                }
+                boardingTotal += physics.effectiveDoorDwellS(activityCount);
             }
 
             car.status = CarStatus.BOARDING;
@@ -828,6 +886,25 @@ public class BuildingSimulator {
         private void dispatchNextAction(CarRuntime car) {
             rebuildLookQueue(car);
             if (car.queue.isEmpty()) {
+                // Check optional proactive idle-car parking (used by Predictive & Hybrid dispatchers)
+                var parkOpt = allocator.suggestParkingFloor(car.spec.id(), currentTime);
+                if (parkOpt.isPresent()) {
+                    int parkFloor = parkOpt.getAsInt();
+                    if (parkFloor != car.lastReportedFloor && car.spec.floors().contains(parkFloor)) {
+                        car.status = CarStatus.MOVING;
+                        car.tripStartFloor = car.lastReportedFloor;
+                        car.tripTargetFloor = parkFloor;
+                        car.tripStartTime = currentTime;
+                        car.direction = Integer.compare(parkFloor, car.lastReportedFloor);
+                        car.tripDuration = Kinematics.travelTime(car.lastReportedFloor, parkFloor, car.spec, physics);
+                        recordAction(currentTime, car, "PARK_MOVE", car.lastReportedFloor,
+                                String.format(Locale.US, "Proactively repositioning idle car %d -> %d (eta=%.2fs)",
+                                        car.lastReportedFloor, parkFloor, car.tripDuration));
+                        schedule(currentTime + car.tripDuration, EventKind.ARRIVE_PARK, car.spec.id(), parkFloor, null);
+                        allocator.onStateUpdate(car.toElevatorState(currentTime));
+                        return;
+                    }
+                }
                 car.status = CarStatus.IDLE;
                 car.direction = 0;
                 recordAction(currentTime, car, "IDLE", car.lastReportedFloor, "Queue empty; waiting for calls");
@@ -855,7 +932,7 @@ public class BuildingSimulator {
             car.tripTargetFloor = nextStop;
             car.tripStartTime = currentTime;
             car.direction = Integer.compare(nextStop, car.lastReportedFloor);
-            car.tripDuration = Kinematics.travelTime(car.lastReportedFloor, nextStop, car.spec);
+            car.tripDuration = Kinematics.travelTime(car.lastReportedFloor, nextStop, car.spec, physics);
             recordAction(currentTime, car, "MOVE_START", car.lastReportedFloor,
                     String.format(Locale.US, "Moving %s from floor %d -> %d (eta=%.2fs, queue=%s)",
                             car.direction > 0 ? "UP" : "DOWN", car.lastReportedFloor, nextStop,

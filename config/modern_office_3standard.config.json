@@ -1,0 +1,53 @@
+{
+  "seed": 42,
+  "building": {
+    "name": "Apex Corporate Tower — 3 Standard Elevators",
+    "address": "ISO 8100-32 Modern 18-Floor Office Benchmark",
+    "floors": { "min": 0, "max": 18 },
+    "metadata": {
+      "building_type": "office",
+      "lobby_floor": 0,
+      "occupants": 1200,
+      "timezone": "Asia/Jerusalem",
+      "notes": "3x 13-pax (1000kg) modern traction elevators @ 2.6 m/s (0.75 fl/s), 1.0 m/s^2 (0.30 fl/s^2), 1100mm center-opening doors."
+    },
+    "elevators": [
+      {
+        "id": "E1",
+        "floors": { "min": 0, "max": 18 },
+        "initial_floor": 0,
+        "max_weight_kg": 1000,
+        "max_persons": 13,
+        "door_open_s": 1.8,
+        "door_close_s": 2.4,
+        "max_speed_floors_per_s": 0.75,
+        "acceleration_floors_per_s2": 0.30,
+        "boarding_time_s": { "mean": 1.0, "std": 0.25, "min": 0.4 }
+      },
+      {
+        "id": "E2",
+        "floors": { "min": 0, "max": 18 },
+        "initial_floor": 0,
+        "max_weight_kg": 1000,
+        "max_persons": 13,
+        "door_open_s": 1.8,
+        "door_close_s": 2.4,
+        "max_speed_floors_per_s": 0.75,
+        "acceleration_floors_per_s2": 0.30,
+        "boarding_time_s": { "mean": 1.0, "std": 0.25, "min": 0.4 }
+      },
+      {
+        "id": "E3",
+        "floors": { "min": 0, "max": 18 },
+        "initial_floor": 0,
+        "max_weight_kg": 1000,
+        "max_persons": 13,
+        "door_open_s": 1.8,
+        "door_close_s": 2.4,
+        "max_speed_floors_per_s": 0.75,
+        "acceleration_floors_per_s2": 0.30,
+        "boarding_time_s": { "mean": 1.0, "std": 0.25, "min": 0.4 }
+      }
+    ]
+  }
+}

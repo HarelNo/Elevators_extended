@@ -1,4 +1,6 @@
-package com.elevators.algorithms;
+package com.elevators.algorithms.archived;
+
+import com.elevators.algorithms.ElevatorAllocator;
 
 import com.elevators.model.ContractModels.Elevator;
 import com.elevators.model.ContractModels.ElevatorState;

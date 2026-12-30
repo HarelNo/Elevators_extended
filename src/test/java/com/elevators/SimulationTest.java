@@ -1,6 +1,6 @@
 package com.elevators;
 
-import com.elevators.algorithms.DestinationControlAlgorithm;
+import com.elevators.algorithms.archived.DestinationControlAlgorithm;
 import com.elevators.hardware.Esp32RemoteAllocator;
 import com.elevators.metrics.AlgorithmOutputStore;
 import com.elevators.metrics.RunReportWriter;

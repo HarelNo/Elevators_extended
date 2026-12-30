@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Elevator Lab — ISO 8100-32 Simulator & Fleet Benchmark</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --surface: #131b31;
+    --surface-2: #1a2542;
+    --border: rgba(148, 163, 184, 0.16);
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-2: #818cf8;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --purple: #c084fc;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    background: radial-gradient(circle at top right, #162244 0%, var(--bg) 60%);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.45;
+  }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 16px; padding: 18px 28px;
+    background: rgba(11, 16, 32, 0.85);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 20;
+  }
+  .brand h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+  .brand .sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 600;
+    background: rgba(56, 189, 248, 0.12); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.25);
+  }
+  .tabs { display: flex; gap: 8px; }
+  .tab-btn {
+    padding: 8px 16px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--muted); font-weight: 600; font-size: 0.86rem;
+    cursor: pointer; transition: all 0.18s ease;
+  }
+  .tab-btn:hover { color: var(--text); border-color: rgba(56,189,248,0.4); }
+  .tab-btn.active {
+    background: linear-gradient(135deg, rgba(56,189,248,0.22), rgba(129,140,248,0.22));
+    color: #fff; border-color: var(--accent);
+    box-shadow: 0 0 18px rgba(56,189,248,0.18);
+  }
+  main { max-width: 1440px; margin: 0 auto; padding: 24px 28px 48px; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .grid-2 { display: grid; grid-template-columns: 340px 1fr; gap: 22px; align-items: start; }
+  .grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.22);
+  }
+  .card h2 { font-size: 1rem; font-weight: 700; margin-bottom: 12px; color: #f8fafc; }
+  .card h3 { font-size: 0.88rem; font-weight: 600; margin-bottom: 8px; color: var(--accent); }
+  .kpi {
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px 14px;
+  }
+  .kpi .label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .kpi .val { font-size: 1.38rem; font-weight: 700; margin-top: 4px; color: #fff; }
+  .kpi .hint { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+
+  .control-group { margin-bottom: 14px; }
+  .control-group label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+  select, input[type="number"] {
+    width: 100%; padding: 8px 10px; border-radius: 8px;
+    background: var(--surface-2); color: var(--text);
+    border: 1px solid var(--border); font-size: 0.85rem;
+  }
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; margin: 10px 0; font-size: 0.84rem; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 9px 14px; border-radius: 9px; border: none; font-weight: 600; font-size: 0.85rem;
+    cursor: pointer; transition: transform 0.1s, opacity 0.15s;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary { background: linear-gradient(135deg, #0284c7, #6366f1); color: #fff; width: 100%; }
+  .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+
+  canvas#buildingCanvas {
+    width: 100%; height: 610px; display: block;
+    background: #090e1c; border-radius: 12px; border: 1px solid var(--border);
+  }
+  .scrubber-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  .scrubber-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 18px; }
+  .toolbar select { width: auto; min-width: 210px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.84rem; margin-top: 10px; }
+  th, td { padding: 9px 12px; text-align: right; border-bottom: 1px solid var(--border); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; background: rgba(255,255,255,0.02); }
+  tr:hover td { background: rgba(56,189,248,0.05); }
+  .best-cell { color: var(--green); font-weight: 700; }
+  .delta-good { color: var(--green); font-weight: 700; }
+  .delta-bad { color: var(--red); font-weight: 700; }
+
+  .chart-box { width: 100%; overflow-x: auto; padding: 8px 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 12px; font-size: 0.8rem; color: var(--muted); }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+  .status-pill {
+    display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 0.74rem; font-weight: 600;
+  }
+  .info-banner {
+    background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25);
+    border-radius: 12px; padding: 14px 16px; margin-bottom: 18px; font-size: 0.85rem; color: #cbd5e1;
+  }
+  @media (max-width: 980px) { .grid-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>Smart Elevator Simulation & Fleet Lab</h1>
+    <div class="sub">ISO 8100-32:2020 • CIBSE Guide D:2020 • EN 81-20 Safe Door Pre-Opening • 5 Allocation Algorithms</div>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('sim')">1. Live Simulator</button>
+    <button class="tab-btn" onclick="switchTab('bench')">2. Algorithm Benchmarks</button>
+    <button class="tab-btn" onclick="switchTab('fleet')">3. Heterogeneous Fleet Lab</button>
+  </div>
+</header>
+
+<main>
+  <!-- ==================== TAB 1: LIVE SIMULATOR ==================== -->
+  <section id="tab-sim" class="tab-panel active">
+    <div class="grid-2">
+      <div class="card">
+        <h2>Simulation Controls</h2>
+        <div class="control-group">
+          <label>Fleet Architecture</label>
+          <select id="simFleet">
+            <option value="3std">3 Standard (3×13 pax @ 2.6 m/s)</option>
+            <option value="2quick_1large">2 Small Quick + 1 Large (2×8 @ 3.5 m/s + 1×21 @ 2.0 m/s)</option>
+            <option value="2std_1express">2 Standard + 1 High-Zone Express (Floors 0, 10–18)</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>Published Traffic Scenario</label>
+          <select id="simScenario">
+            <option value="iso_up_peak">ISO 8100-32 Morning Up-Peak (85/10/5)</option>
+            <option value="iso_lunch_peak">ISO 8100-32 Midday Lunch Peak (40/40/20)</option>
+            <option value="iso_down_peak">ISO 8100-32 Evening Down-Peak (20/60/20)</option>
+            <option value="siikonen_full_day">Siikonen Full-Day Office Curve (5 Phases)</option>
+            <option value="cibse_interfloor">CIBSE Heavy Interfloor (15/15/70)</option>
+            <option value="cibse_burst_lobby">Clustered Transit / Meeting Bursts</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>Allocation Strategy</label>
+          <select id="simAlgo">
+            <option value="hybrid" selected>5. Hybrid Adaptive (MPC + Predictive + Fleet-Aware)</option>
+            <option value="mpc">1. Rolling-Horizon MPC / Tabu</option>
+            <option value="predictive">2. Predictive / Stochastic Dispatch</option>
+            <option value="bnb">3. Exact MILP / Branch-and-Bound</option>
+            <option value="rl">4. Deep RL (Neural Q-Network)</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>Deterministic Seed</label>
+          <input type="number" id="simSeed" value="42" min="1" max="99999">
+        </div>
+        <div class="toggle-row">
+          <span>ISO 8100-32 Modern Physics (S-curve, dwell, t_sd)</span>
+          <input type="checkbox" id="simModern" checked>
+        </div>
+        <div class="toggle-row">
+          <span>EN 81-20 Door Pre-Opening (-0.5s ADO)</span>
+          <input type="checkbox" id="simPreopen" checked>
+        </div>
+        <button class="btn btn-primary" id="runSimBtn" onclick="runLiveSimulation()">Run Simulation</button>
+
+        <div class="btn-row" style="margin-top:14px;">
+          <button class="btn btn-secondary" id="playPauseBtn" onclick="togglePlay()">Pause</button>
+          <button class="btn btn-secondary" onclick="restartPlayback()">Restart</button>
+          <select id="playSpeed" style="width:92px;">
+            <option value="1">1× RT</option>
+            <option value="3">3× RT</option>
+            <option value="6" selected>6× RT</option>
+            <option value="15">15× RT</option>
+            <option value="30">30× RT</option>
+          </select>
+        </div>
+
+        <div style="margin-top:18px; border-top:1px solid var(--border); padding-top:14px;">
+          <h3>Elevator Legend</h3>
+          <div style="font-size:0.78rem; color:var(--muted); display:grid; gap:6px;">
+            <div><span class="swatch" style="background:#38bdf8; vertical-align:middle;"></span> Moving (S-curve flight)</div>
+            <div><span class="swatch" style="background:#34d399; vertical-align:middle;"></span> Boarding / Alighting (Doors Open)</div>
+            <div><span class="swatch" style="background:#fbbf24; vertical-align:middle;"></span> Door Opening (EN 81-20 ADO) / Closing</div>
+            <div><span class="swatch" style="background:#64748b; vertical-align:middle;"></span> Idle</div>
+            <div><span class="swatch" style="background:#f87171; vertical-align:middle;"></span> Car Full (Capacity Reached)</div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="grid-kpi">
+          <div class="kpi"><div class="label">Sim Clock</div><div class="val" id="kpiClock">0.0s</div><div class="hint" id="kpiProgress">0 / 0 completed</div></div>
+          <div class="kpi"><div class="label">Avg Wait Time</div><div class="val" id="kpiWait">—</div><div class="hint">Hall wait to pickup</div></div>
+          <div class="kpi"><div class="label">Avg Travel Time</div><div class="val" id="kpiTravel">—</div><div class="hint">In-car transit</div></div>
+          <div class="kpi"><div class="label">Avg Total Time</div><div class="val" id="kpiTotal" style="color:var(--accent)">—</div><div class="hint">Wait + Travel</div></div>
+          <div class="kpi"><div class="label">P95 Tail Latency</div><div class="val" id="kpiP95">—</div><div class="hint">95th percentile total</div></div>
+          <div class="kpi"><div class="label">Stops / Retries</div><div class="val" id="kpiStops">—</div><div class="hint" id="kpiRetries">0 full-car retries</div></div>
+        </div>
+
+        <div class="card" style="padding:14px;">
+          <canvas id="buildingCanvas" width="960" height="610"></canvas>
+          <div class="scrubber-row">
+            <span style="font-size:0.78rem; color:var(--muted); min-width:54px;" id="scrubTime">0.0s</span>
+            <input type="range" id="timelineScrubber" min="0" max="100" value="0" oninput="scrubTo(this.value)">
+            <span style="font-size:0.78rem; color:var(--muted); min-width:54px; text-align:right;" id="scrubMax">0.0s</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: ALGORITHM BENCHMARKS ==================== -->
+  <section id="tab-bench" class="tab-panel">
+    <div class="info-banner" id="adoBanner">
+      Loading ISO 8100-32 / CIBSE Guide D benchmark dataset...
+    </div>
+
+    <div class="card" style="margin-bottom:20px;">
+      <div class="toolbar">
+        <h2 style="margin:0; flex:1;">Algorithm Performance Across ISO 8100-32 & Siikonen Scenarios</h2>
+        <select id="benchFleetSelect" onchange="renderBenchmarks()">
+          <option value="3std">Fleet: 3 Standard Elevators</option>
+          <option value="2quick_1large">Fleet: 2 Small Quick + 1 Large Capacity</option>
+          <option value="2std_1express">Fleet: 2 Standard + 1 High-Zone Express</option>
+        </select>
+        <select id="benchMetricSelect" onchange="renderBenchmarks()">
+          <option value="avgTotal">Metric: Avg Total Time (s)</option>
+          <option value="avgWait">Metric: Avg Wait Time (s)</option>
+          <option value="p95Total">Metric: P95 Tail Latency (s)</option>
+          <option value="stops">Metric: Total Stops</option>
+          <option value="retries">Metric: Full-Car Retries</option>
+        </select>
+      </div>
+      <div class="legend" id="benchLegend"></div>
+      <div class="chart-box" id="benchChart"></div>
+    </div>
+
+    <div class="card">
+      <h2>Detailed Benchmark Matrix (Lower is Better)</h2>
+      <div style="overflow-x:auto;">
+        <table id="benchTable"></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: HETEROGENEOUS FLEET LAB ==================== -->
+  <section id="tab-fleet" class="tab-panel">
+    <div class="info-banner">
+      <strong>Heterogeneous Fleet Hypothesis (Step 4):</strong> Does replacing <strong>3 Standard Elevators</strong> (3×13 pax @ 2.6 m/s = 39 total cap) with <strong>2 Small Quick + 1 Large Capacity</strong> (2×8 pax @ 3.5 m/s + 1×21 pax @ 2.0 m/s = 37 total cap) or <strong>2 Standard + 1 High-Zone Express</strong> improve performance? Compare across all 6 ISO 8100-32 traffic regimes below!
+    </div>
+
+    <div class="card" style="margin-bottom:20px;">
+      <div class="toolbar">
+        <h2 style="margin:0; flex:1;">Fleet Architecture Comparison (Identical Traffic Streams)</h2>
+        <select id="fleetAlgoSelect" onchange="renderFleetLab()">
+          <option value="hybrid" selected>Algorithm: 5. Hybrid Adaptive (Fleet-Aware)</option>
+          <option value="mpc">Algorithm: 1. Rolling-Horizon MPC</option>
+          <option value="predictive">Algorithm: 2. Predictive / Stochastic</option>
+          <option value="bnb">Algorithm: 3. Exact Branch-and-Bound</option>
+          <option value="rl">Algorithm: 4. Deep RL (Q-Network)</option>
+        </select>
+        <select id="fleetMetricSelect" onchange="renderFleetLab()">
+          <option value="avgTotal">Metric: Avg Total Time (s)</option>
+          <option value="avgWait">Metric: Avg Wait Time (s)</option>
+          <option value="p95Total">Metric: P95 Tail Latency (s)</option>
+          <option value="stops">Metric: Total Stops</option>
+        </select>
+      </div>
+      <div class="legend" id="fleetLegend"></div>
+      <div class="chart-box" id="fleetChart"></div>
+    </div>
+
+    <div class="card">
+      <h2>Fleet Delta Table vs. 3 Standard Baseline</h2>
+      <div style="overflow-x:auto;">
+        <table id="fleetTable"></table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const ALGO_COLORS = {
+  mpc: '#38bdf8',
+  predictive: '#c084fc',
+  bnb: '#fbbf24',
+  rl: '#f87171',
+  hybrid: '#34d399'
+};
+const FLEET_COLORS = {
+  '3std': '#94a3b8',
+  '2quick_1large': '#34d399',
+  '2std_1express': '#38bdf8'
+};
+
+let benchmarkData = null;
+let simData = null;
+let playIdx = 0;
+let playing = true;
+let lastFrameTs = 0;
+
+function switchTab(id) {
+  document.querySelectorAll('.tab-btn').forEach((b, i) => {
+    const ids = ['sim', 'bench', 'fleet'];
+    b.classList.toggle('active', ids[i] === id);
+  });
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+}
+
+async function loadBenchmarkData() {
+  try {
+    const res = await fetch('/api/benchmark');
+    benchmarkData = await res.json();
+    renderAdoBanner();
+    renderBenchmarks();
+    renderFleetLab();
+  } catch (e) {
+    document.getElementById('adoBanner').textContent = 'Could not load /api/benchmark: ' + e;
+  }
+}
+
+function renderAdoBanner() {
+  if (!benchmarkData || !benchmarkData.adoComparison) return;
+  const on = benchmarkData.adoComparison.on;
+  const off = benchmarkData.adoComparison.off;
+  const diff = (off.avgTotal - on.avgTotal).toFixed(2);
+  const pct = ((off.avgTotal - on.avgTotal) / off.avgTotal * 100).toFixed(1);
+  document.getElementById('adoBanner').innerHTML =
+    `<strong>Modern Physics Active (${benchmarkData.physics.standard}):</strong> ` +
+    `S-curve jerk <code>${benchmarkData.physics.jerkMS3} m/s³</code>, motor start delay <code>${benchmarkData.physics.startDelayS}s</code>, ` +
+    `light-curtain dwell <code>${benchmarkData.physics.doorDwellS}s</code>, EN 81-20 Door Pre-Opening <code>-${benchmarkData.physics.doorPreOpeningGainS}s</code>. ` +
+    `<br><strong>EN 81-20 Door Pre-Opening A/B Impact (Siikonen Full-Day):</strong> ` +
+    `ADO ON = <span class="delta-good">${on.avgTotal}s</span> vs ADO OFF = ${off.avgTotal}s ` +
+    `(<span class="delta-good">-${diff}s / -${pct}% faster</span> per passenger with zero safety compromise inside the ±150mm unlocking zone).`;
+}
+
+function drawGroupedBarChart(containerId, groups, seriesKeys, seriesLabels, colorMap, valueFn, unit) {
+  const container = document.getElementById(containerId);
+  const width = Math.max(820, groups.length * 160);
+  const height = 310;
+  const padL = 56, padR = 20, padT = 24, padB = 56;
+  const plotW = width - padL - padR;
+  const plotH = height - padT - padB;
+
+  let maxVal = 0;
+  for (const g of groups) {
+    for (const k of seriesKeys) {
+      const v = valueFn(g, k);
+      if (v > maxVal) maxVal = v;
+    }
+  }
+  maxVal = Math.max(1, maxVal * 1.12);
+
+  let svg = `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" style="max-width:${width}px;">`;
+  // Horizontal gridlines
+  for (let i = 0; i <= 5; i++) {
+    const val = (maxVal / 5) * i;
+    const y = padT + plotH - (val / maxVal) * plotH;
+    svg += `<line x1="${padL}" y1="${y}" x2="${width - padR}" y2="${y}" stroke="rgba(148,163,184,0.14)" stroke-dasharray="3,3"/>`;
+    svg += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#94a3b8" font-size="11">${val.toFixed(0)}${unit}</text>`;
+  }
+
+  const groupW = plotW / groups.length;
+  const barGap = 4;
+  const barW = Math.min(24, (groupW - 24) / seriesKeys.length - barGap);
+  const totalBarsW = seriesKeys.length * (barW + barGap) - barGap;
+
+  groups.forEach((g, gi) => {
+    const gx = padL + gi * groupW + (groupW - totalBarsW) / 2;
+    seriesKeys.forEach((k, si) => {
+      const v = valueFn(g, k);
+      const bh = (v / maxVal) * plotH;
+      const x = gx + si * (barW + barGap);
+      const y = padT + plotH - bh;
+      const col = colorMap[k] || '#38bdf8';
+      svg += `<rect x="${x}" y="${y}" width="${barW}" height="${bh}" rx="3" fill="${col}" opacity="0.92">
+                <title>${g.title} — ${seriesLabels[si]}: ${v.toFixed(2)}${unit}</title>
+              </rect>`;
+      if (bh > 18) {
+        svg += `<text x="${x + barW/2}" y="${y - 4}" text-anchor="middle" fill="#cbd5e1" font-size="9.5" font-weight="600">${v.toFixed(0)}</text>`;
+      }
+    });
+    const labelParts = g.shortLabel.split('\n');
+    labelParts.forEach((line, li) => {
+      svg += `<text x="${padL + gi * groupW + groupW/2}" y="${padT + plotH + 18 + li*14}" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="600">${line}</text>`;
+    });
+  });
+
+  svg += `</svg>`;
+  container.innerHTML = svg;
+}
+
+function shortScenarioName(id) {
+  const map = {
+    iso_up_peak: 'ISO Morning\nUp-Peak',
+    iso_lunch_peak: 'ISO Midday\nLunch Peak',
+    iso_down_peak: 'ISO Evening\nDown-Peak',
+    siikonen_full_day: 'Siikonen\nFull-Day',
+    cibse_interfloor: 'CIBSE Heavy\nInterfloor',
+    cibse_burst_lobby: 'Clustered\nBursts'
+  };
+  return map[id] || id;
+}
+
+function renderBenchmarks() {
+  if (!benchmarkData) return;
+  const fleetId = document.getElementById('benchFleetSelect').value;
+  const metric = document.getElementById('benchMetricSelect').value;
+  const unit = (metric === 'stops' || metric === 'retries') ? '' : 's';
+
+  const algos = benchmarkData.algorithms;
+  document.getElementById('benchLegend').innerHTML = algos.map(a =>
+    `<span class="legend-item"><span class="swatch" style="background:${ALGO_COLORS[a.key]}"></span>${a.label}</span>`
+  ).join('');
+
+  const groups = benchmarkData.scenarios.map(sc => ({
+    id: sc.id, title: sc.title, shortLabel: shortScenarioName(sc.id)
+  }));
+
+  const lookup = (scId, algoKey) =>
+    benchmarkData.results.find(r => r.fleetId === fleetId && r.scenarioId === scId && r.algoKey === algoKey);
+
+  drawGroupedBarChart(
+    'benchChart', groups,
+    algos.map(a => a.key), algos.map(a => a.label), ALGO_COLORS,
+    (g, k) => (lookup(g.id, k)?.[metric] || 0), unit
+  );
+
+  // Table
+  let html = `<thead><tr><th>Traffic Scenario</th>${algos.map(a => `<th>${a.label}</th>`).join('')}</tr></thead><tbody>`;
+  for (const sc of benchmarkData.scenarios) {
+    const vals = algos.map(a => lookup(sc.id, a.key)?.[metric] ?? Infinity);
+    const minV = Math.min(...vals);
+    html += `<tr><td><strong>${sc.title}</strong><div style="font-size:0.74rem;color:var(--muted)">${sc.passengers} pax • ${sc.durationS}s</div></td>`;
+    algos.forEach((a, i) => {
+      const r = lookup(sc.id, a.key);
+      const v = vals[i];
+      const cls = (v === minV) ? 'best-cell' : '';
+      const sub = metric === 'avgTotal' ? `<div style="font-size:0.72rem;color:var(--muted)">Wait ${r.avgWait}s • P95 ${r.p95Total}s</div>` : '';
+      html += `<td class="${cls}">${v.toFixed(metric === 'stops' || metric === 'retries' ? 0 : 2)}${unit}${sub}</td>`;
+    });
+    html += `</tr>`;
+  }
+  html += `</tbody>`;
+  document.getElementById('benchTable').innerHTML = html;
+}
+
+function renderFleetLab() {
+  if (!benchmarkData) return;
+  const algoKey = document.getElementById('fleetAlgoSelect').value;
+  const metric = document.getElementById('fleetMetricSelect').value;
+  const unit = (metric === 'stops' || metric === 'retries') ? '' : 's';
+
+  const fleets = benchmarkData.fleets;
+  document.getElementById('fleetLegend').innerHTML = fleets.map(f =>
+    `<span class="legend-item"><span class="swatch" style="background:${FLEET_COLORS[f.id]}"></span>${f.label}</span>`
+  ).join('');
+
+  const groups = benchmarkData.scenarios.map(sc => ({
+    id: sc.id, title: sc.title, shortLabel: shortScenarioName(sc.id)
+  }));
+
+  const lookup = (scId, fId) =>
+    benchmarkData.results.find(r => r.fleetId === fId && r.scenarioId === scId && r.algoKey === algoKey);
+
+  drawGroupedBarChart(
+    'fleetChart', groups,
+    fleets.map(f => f.id), fleets.map(f => f.label), FLEET_COLORS,
+    (g, k) => (lookup(g.id, k)?.[metric] || 0), unit
+  );
+
+  let html = `<thead><tr><th>Traffic Scenario</th><th>3 Standard (Baseline)</th><th>2 Small Quick + 1 Large</th><th>2 Standard + 1 Express</th></tr></thead><tbody>`;
+  for (const sc of benchmarkData.scenarios) {
+    const base = lookup(sc.id, '3std');
+    const hetero = lookup(sc.id, '2quick_1large');
+    const expr = lookup(sc.id, '2std_1express');
+    const bVal = base[metric];
+
+    const fmtDelta = (val) => {
+      const pct = bVal > 0 ? ((val - bVal) / bVal * 100) : 0;
+      const cls = pct <= 0 ? 'delta-good' : 'delta-bad';
+      const sign = pct > 0 ? '+' : '';
+      return `${val.toFixed(metric === 'stops' ? 0 : 2)}${unit} <span class="${cls}">(${sign}${pct.toFixed(1)}%)</span>`;
+    };
+
+    html += `<tr>
+      <td><strong>${sc.title}</strong></td>
+      <td>${bVal.toFixed(metric === 'stops' ? 0 : 2)}${unit}</td>
+      <td>${fmtDelta(hetero[metric])}</td>
+      <td>${fmtDelta(expr[metric])}</td>
+    </tr>`;
+  }
+  html += `</tbody>`;
+  document.getElementById('fleetTable').innerHTML = html;
+}
+
+// ==================== LIVE SIMULATOR ====================
+
+async function runLiveSimulation() {
+  const btn = document.getElementById('runSimBtn');
+  btn.textContent = 'Simulating...';
+  btn.disabled = true;
+
+  const fleet = document.getElementById('simFleet').value;
+  const scenario = document.getElementById('simScenario').value;
+  const algo = document.getElementById('simAlgo').value;
+  const seed = document.getElementById('simSeed').value || 42;
+  const modern = document.getElementById('simModern').checked;
+  const preopen = document.getElementById('simPreopen').checked;
+
+  try {
+    const url = `/api/simulate?fleet=${fleet}&scenario=${scenario}&algo=${algo}&seed=${seed}&modern=${modern}&preopen=${preopen}`;
+    const res = await fetch(url);
+    simData = await res.json();
+    if (simData.error) {
+      alert('Simulation error: ' + simData.error);
+      return;
+    }
+
+    const s = simData.summary;
+    document.getElementById('kpiWait').textContent = s.avgWait.toFixed(2) + 's';
+    document.getElementById('kpiTravel').textContent = s.avgTravel.toFixed(2) + 's';
+    document.getElementById('kpiTotal').textContent = s.avgTotal.toFixed(2) + 's';
+    document.getElementById('kpiP95').textContent = s.p95Total.toFixed(2) + 's';
+    document.getElementById('kpiStops').textContent = s.stops;
+    document.getElementById('kpiRetries').textContent = s.retries + ' full-car retries';
+
+    const maxIdx = Math.max(0, simData.frames.length - 1);
+    const scrub = document.getElementById('timelineScrubber');
+    scrub.max = maxIdx;
+    scrub.value = 0;
+    document.getElementById('scrubMax').textContent = simData.frames[maxIdx].t.toFixed(1) + 's';
+
+    playIdx = 0;
+    playing = true;
+    document.getElementById('playPauseBtn').textContent = 'Pause';
+    drawFrame(simData.frames[0]);
+  } finally {
+    btn.textContent = 'Run Simulation';
+    btn.disabled = false;
+  }
+}
+
+function togglePlay() {
+  playing = !playing;
+  document.getElementById('playPauseBtn').textContent = playing ? 'Pause' : 'Play';
+}
+
+function restartPlayback() {
+  playIdx = 0;
+  playing = true;
+  document.getElementById('playPauseBtn').textContent = 'Pause';
+}
+
+function scrubTo(val) {
+  playIdx = parseInt(val, 10) || 0;
+  if (simData && simData.frames[playIdx]) {
+    drawFrame(simData.frames[playIdx]);
+  }
+}
+
+function drawFrame(frame) {
+  if (!simData || !frame) return;
+  const canvas = document.getElementById('buildingCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  ctx.clearRect(0, 0, W, H);
+
+  const b = simData.building;
+  const minF = b.minFloor, maxF = b.maxFloor;
+  const numFloors = maxF - minF + 1;
+  const topPad = 48, botPad = 24, leftPad = 72, rightPad = 140;
+  const floorH = (H - topPad - botPad) / numFloors;
+
+  const yOfFloor = (f) => topPad + (maxF - f) * floorH;
+
+  // Header inside canvas
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = 'bold 14px Segoe UI, sans-serif';
+  ctx.fillText(`${b.name}  •  ${simData.algo.label}  •  ${simData.scenario.title}`, 16, 26);
+
+  // Floors & lobby highlight
+  for (let f = minF; f <= maxF; f++) {
+    const y = yOfFloor(f);
+    if (f === b.lobby) {
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.10)';
+      ctx.fillRect(leftPad - 58, y, W - leftPad - rightPad + 110, floorH);
+    }
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+    ctx.beginPath();
+    ctx.moveTo(leftPad - 58, y + floorH);
+    ctx.lineTo(W - rightPad + 52, y + floorH);
+    ctx.stroke();
+
+    ctx.fillStyle = (f === b.lobby) ? '#38bdf8' : '#94a3b8';
+    ctx.font = (f === b.lobby) ? 'bold 11px Segoe UI' : '11px Segoe UI';
+    ctx.fillText(f === b.lobby ? `L (${f})` : `F${f}`, 18, y + floorH * 0.65);
+
+    // Waiting passengers on right side
+    const waitCount = frame.waiting[String(f)] || 0;
+    if (waitCount > 0) {
+      const wx = W - rightPad + 64;
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 11px Segoe UI';
+      ctx.fillText(`${waitCount} waiting`, wx, y + floorH * 0.65);
+      const dots = Math.min(waitCount, 8);
+      for (let d = 0; d < dots; d++) {
+        ctx.beginPath();
+        ctx.arc(wx - 12 - d * 7, y + floorH * 0.5, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // Elevator shafts & cars
+  const elevs = b.elevators;
+  const shaftAreaW = W - leftPad - rightPad;
+  const shaftColW = shaftAreaW / elevs.length;
+  const carW = Math.min(110, shaftColW * 0.64);
+
+  elevs.forEach((el, idx) => {
+    const cx = leftPad + idx * shaftColW + (shaftColW - carW) / 2;
+    const servedSet = new Set(el.servedFloors);
+
+    // Shaft background
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+    ctx.fillRect(cx - 6, topPad, carW + 12, numFloors * floorH);
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+    ctx.strokeRect(cx - 6, topPad, carW + 12, numFloors * floorH);
+
+    // Shade non-served express floors
+    for (let f = minF; f <= maxF; f++) {
+      if (!servedSet.has(f)) {
+        ctx.fillStyle = 'rgba(100, 116, 139, 0.22)';
+        ctx.fillRect(cx - 5, yOfFloor(f), carW + 10, floorH);
+      }
+    }
+
+    // Shaft header
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = 'bold 11px Segoe UI';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${el.id} (${el.maxPersons}p • ${el.maxSpeed}fl/s)`, cx + carW / 2, topPad - 8);
+    ctx.textAlign = 'left';
+
+    // Car runtime state
+    const car = frame.cars[idx];
+    if (!car) return;
+    const cy = yOfFloor(car.floor);
+    const carH = Math.max(18, floorH - 3);
+
+    const isFull = car.onboard >= car.cap;
+    let color = '#64748b';
+    if (car.status === 'MOVING') color = '#38bdf8';
+    else if (car.status === 'BOARDING') color = '#34d399';
+    else if (car.status === 'DOOR_OPENING' || car.status === 'DOOR_CLOSING') color = '#fbbf24';
+
+    // Car body
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.22;
+    ctx.fillRect(cx, cy + 1.5, carW, carH);
+    ctx.globalAlpha = 1.0;
+
+    // Occupancy fill bar at bottom of car
+    const occRatio = Math.min(1, car.onboard / Math.max(1, car.cap));
+    ctx.fillStyle = isFull ? '#f87171' : color;
+    ctx.fillRect(cx + 2, cy + carH - 4, (carW - 4) * occRatio, 3.5);
+
+    // Animated doors when opening/boarding
+    if (car.status === 'BOARDING' || car.status === 'DOOR_OPENING') {
+      ctx.fillStyle = 'rgba(52, 211, 153, 0.35)';
+      ctx.fillRect(cx + carW * 0.22, cy + 3, carW * 0.56, carH - 7);
+    }
+
+    // Border
+    ctx.strokeStyle = isFull ? '#f87171' : color;
+    ctx.lineWidth = isFull ? 2.2 : 1.5;
+    ctx.strokeRect(cx, cy + 1.5, carW, carH);
+    ctx.lineWidth = 1;
+
+    // Car label
+    const arrow = car.dir > 0 ? '▲' : (car.dir < 0 ? '▼' : '•');
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 11px Segoe UI';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${car.id} [${car.onboard}/${car.cap}] ${arrow}`, cx + carW / 2, cy + carH * 0.62);
+    ctx.textAlign = 'left';
+  });
+
+  // Update clock HUD
+  document.getElementById('kpiClock').textContent = frame.t.toFixed(1) + 's';
+  document.getElementById('kpiProgress').textContent =
+    `${frame.completed} / ${simData.summary.totalRequests} done (${frame.inTransit} riding)`;
+  document.getElementById('scrubTime').textContent = frame.t.toFixed(1) + 's';
+  document.getElementById('timelineScrubber').value = playIdx;
+}
+
+function animLoop(ts) {
+  if (simData && playing && simData.frames.length > 0) {
+    const speed = parseFloat(document.getElementById('playSpeed').value) || 6;
+    const intervalMs = Math.max(16, 1000 / (speed * 2));
+    if (ts - lastFrameTs >= intervalMs) {
+      lastFrameTs = ts;
+      if (playIdx < simData.frames.length - 1) {
+        playIdx++;
+        drawFrame(simData.frames[playIdx]);
+      } else {
+        playing = false;
+        document.getElementById('playPauseBtn').textContent = 'Play';
+      }
+    }
+  }
+  requestAnimationFrame(animLoop);
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  loadBenchmarkData();
+  runLiveSimulation();
+  requestAnimationFrame(animLoop);
+});
+</script>
+</body>
+</html>

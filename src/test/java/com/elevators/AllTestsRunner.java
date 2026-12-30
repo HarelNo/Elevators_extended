@@ -14,7 +14,8 @@ public class AllTestsRunner {
         List<TestSupport> results = List.of(
                 JsonInputValidationTest.runAll(),
                 AlgorithmsTest.runAll(),
-                SimulationTest.runAll()
+                SimulationTest.runAll(),
+                ModernExtensionTest.runAll()
         );
 
         int totalPassed = results.stream().mapToInt(TestSupport::getPassed).sum();

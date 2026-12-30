@@ -1,0 +1,53 @@
+{
+  "seed": 42,
+  "building": {
+    "name": "Apex Corporate Tower — 2 Small Quick + 1 Large Capacity",
+    "address": "ISO 8100-32 Heterogeneous Fleet Benchmark",
+    "floors": { "min": 0, "max": 18 },
+    "metadata": {
+      "building_type": "office",
+      "lobby_floor": 0,
+      "occupants": 1200,
+      "timezone": "Asia/Jerusalem",
+      "notes": "Heterogeneous fleet (37 total pax vs 39 standard): 2x 8-pax agile high-speed (3.5 m/s, 1.0 fl/s) + 1x 21-pax high-capacity (2.0 m/s, 0.57 fl/s, wide 1200mm doors)."
+    },
+    "elevators": [
+      {
+        "id": "Q1",
+        "floors": { "min": 0, "max": 18 },
+        "initial_floor": 0,
+        "max_weight_kg": 630,
+        "max_persons": 8,
+        "door_open_s": 1.5,
+        "door_close_s": 2.0,
+        "max_speed_floors_per_s": 1.00,
+        "acceleration_floors_per_s2": 0.35,
+        "boarding_time_s": { "mean": 1.1, "std": 0.25, "min": 0.4 }
+      },
+      {
+        "id": "Q2",
+        "floors": { "min": 0, "max": 18 },
+        "initial_floor": 0,
+        "max_weight_kg": 630,
+        "max_persons": 8,
+        "door_open_s": 1.5,
+        "door_close_s": 2.0,
+        "max_speed_floors_per_s": 1.00,
+        "acceleration_floors_per_s2": 0.35,
+        "boarding_time_s": { "mean": 1.1, "std": 0.25, "min": 0.4 }
+      },
+      {
+        "id": "L1",
+        "floors": { "min": 0, "max": 18 },
+        "initial_floor": 0,
+        "max_weight_kg": 1600,
+        "max_persons": 21,
+        "door_open_s": 2.1,
+        "door_close_s": 2.8,
+        "max_speed_floors_per_s": 0.57,
+        "acceleration_floors_per_s2": 0.23,
+        "boarding_time_s": { "mean": 0.85, "std": 0.20, "min": 0.35 }
+      }
+    ]
+  }
+}

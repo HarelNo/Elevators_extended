@@ -1,10 +1,10 @@
 package com.elevators;
 
-import com.elevators.algorithms.DestinationControlAlgorithm;
+import com.elevators.algorithms.archived.DestinationControlAlgorithm;
 import com.elevators.algorithms.ElevatorAllocator;
-import com.elevators.algorithms.NearestCarAlgorithm;
-import com.elevators.algorithms.ScanLookAlgorithm;
-import com.elevators.algorithms.SectoringAlgorithm;
+import com.elevators.algorithms.archived.NearestCarAlgorithm;
+import com.elevators.algorithms.archived.ScanLookAlgorithm;
+import com.elevators.algorithms.archived.SectoringAlgorithm;
 import com.elevators.model.ContractModels.BoardingTime;
 import com.elevators.model.ContractModels.Building;
 import com.elevators.model.ContractModels.BuildingMetadata;
